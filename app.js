@@ -204,6 +204,7 @@ function renderSuggestion() {
   if (!recipes.length) {
     box.innerHTML = `<div class="emoji">📖</div>
       <p><strong>Ingen opskrifter endnu.</strong><br>Tryk på ＋ for at tilføje dine yndlingsretter.</p>
+      <button class="secondary" data-examples>🍽️ Prøv med 10 eksempelopskrifter</button>
       ${sync ? '' : '<p class="muted">Har du allerede en samling på en anden enhed? Forbind under ⚙️.</p>'}`;
     return;
   }
@@ -287,6 +288,38 @@ function markCooked(id) {
   if (used.length) useUp = { items: useUpItems().filter(t => !used.includes(t)), updated: Date.now() };
   save();
   toast(`Velbekomme! ${r.name} er noteret 🍽️${used.length ? ` – ${used.join(', ')} er brugt op` : ''}`);
+}
+
+/* ---------- Eksempelopskrifter ---------- */
+const isExample = r => String(r.id).startsWith('ex-');
+
+async function loadExamples() {
+  try {
+    const res = await fetch('examples.json', { cache: 'no-store' });
+    const list = await res.json();
+    const now = Date.now();
+    let n = 0;
+    for (const r of list) {
+      if (recipes.some(x => x.id === r.id)) continue;
+      delete deleted[r.id]; // må gerne komme igen, selvom de har været fjernet
+      recipes.push({ ...r, created: today(), updated: now });
+      n++;
+    }
+    save();
+    toast(`${n} eksempelopskrifter tilføjet 🍽️`);
+  } catch {
+    toast('Kunne ikke hente eksemplerne');
+  }
+}
+
+function removeExamples() {
+  const ex = recipes.filter(isExample);
+  if (!ex.length || !confirm(`Fjern ${ex.length} eksempelopskrifter?`)) return;
+  const now = Date.now();
+  ex.forEach(r => { deleted[r.id] = now; });
+  recipes = recipes.filter(r => !isExample(r));
+  save();
+  toast('Eksemplerne er fjernet');
 }
 
 /* ---------- Brug op ---------- */
@@ -389,7 +422,8 @@ function renderList() {
 
   const ul = $('#recipes');
   if (!recipes.length) {
-    ul.innerHTML = `<li class="empty">Ingen opskrifter endnu – tryk på ＋ for at komme i gang.</li>`;
+    ul.innerHTML = `<li class="empty">Ingen opskrifter endnu – tryk på ＋ for at komme i gang.<br><br>
+      <button class="secondary" data-examples>🍽️ Prøv med 10 eksempelopskrifter</button></li>`;
   } else if (!list.length) {
     ul.innerHTML = `<li class="empty">Ingen opskrifter matcher.</li>`;
   } else {
@@ -407,6 +441,8 @@ function renderList() {
         </div>
       </li>`).join('');
   }
+
+  $('#btn-remove-examples').hidden = !recipes.some(isExample);
 
   const tags = allTags();
   if (activeTag && !tags.includes(activeTag)) activeTag = '';
@@ -963,6 +999,8 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
 
 document.addEventListener('click', e => {
   if (e.target.closest('#btn-week-shop')) return shopWeek();
+  if (e.target.closest('[data-examples]')) return loadExamples();
+  if (e.target.closest('#btn-remove-examples')) return removeExamples();
   if (e.target.closest('[data-bookmarklet-help]')) { e.preventDefault(); return openBookmarkletHelp(); }
   const el = e.target.closest('[data-open],[data-cook],[data-edit],[data-reroll],[data-tag],[data-star],[data-close],[data-shop],[data-shop-del],[data-useup-x],[data-staple-x]');
   if (!el) return;

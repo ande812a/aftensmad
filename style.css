@@ -202,3 +202,5 @@ dialog::backdrop { background: rgba(20, 12, 6, .5); }
 kbd { background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; font-size: .85em; font-family: inherit; }
 .fetch-msg a { color: inherit; font-weight: 600; }
 #bm-help h3 { margin: 16px 0 6px; font-size: 1rem; }
+.remove-examples { margin-top: 16px; width: 100%; }
+.suggestion [data-examples] { margin-top: 8px; }

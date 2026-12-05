@@ -1,0 +1,112 @@
+[
+  {
+    "id": "ex-karry",
+    "name": "Kylling i karry",
+    "time": 40,
+    "servings": 4,
+    "rating": 5,
+    "tags": ["kylling", "hurtig", "eksempel"],
+    "ingredients": "600 g kyllingebryst\n1 løg\n2 fed hvidløg\n1 æble\n2 spsk karry\n2,5 dl madlavningsfløde\n1 dl kyllingebouillon\n3 dl ris\nolie\nsalt",
+    "notes": "1. Kog risene.\n2. Skær kyllingen i tern og brun den i olie. Tag den af panden.\n3. Svits hakket løg, hvidløg og æbletern med karry, til løgene er bløde.\n4. Tilsæt fløde og bouillon, og kom kyllingen tilbage. Lad det simre 10 minutter.\n5. Smag til med salt, og server med ris.",
+    "cooked": ["2026-11-12"]
+  },
+  {
+    "id": "ex-lasagne",
+    "name": "Lasagne",
+    "time": 90,
+    "servings": 4,
+    "rating": 5,
+    "tags": ["pasta", "weekend", "eksempel"],
+    "ingredients": "500 g hakket oksekød\n1 løg\n2 fed hvidløg\n2 gulerødder\n2 dåser hakkede tomater\n2 spsk tomatpuré\n250 g lasagneplader\n50 g smør\n4 spsk hvedemel\n5 dl mælk\n150 g revet mozzarella\nsalt\npeber",
+    "notes": "1. Brun kødet med hakket løg, hvidløg og revne gulerødder.\n2. Tilsæt tomater og tomatpuré, og lad kødsovsen simre 20 minutter.\n3. Smelt smørret, rør melet i og pisk mælken i lidt ad gangen til en jævn hvid sovs.\n4. Læg kødsovs, lasagneplader og hvid sovs i lag i et ovnfast fad. Slut med hvid sovs og ost.\n5. Bag ved 200 °C i ca. 40 minutter.",
+    "cooked": ["2026-10-25"]
+  },
+  {
+    "id": "ex-laks",
+    "name": "Ovnbagt laks med citron og kartofler",
+    "time": 35,
+    "servings": 4,
+    "rating": 4,
+    "tags": ["fisk", "hurtig", "eksempel"],
+    "ingredients": "600 g laksefilet\n1 kg kartofler\n1 citron\n1 bundt dild\n2 dl creme fraiche\n300 g broccoli\nolivenolie\nsalt\npeber",
+    "notes": "1. Skær kartoflerne i både, vend dem i olie og salt, og bag dem ved 220 °C i 30 minutter.\n2. Læg laksen i et fad med citronskiver, salt og peber, og bag den de sidste 15 minutter.\n3. Kog broccolien et par minutter.\n4. Rør creme fraiche med hakket dild, revet citronskal og salt.",
+    "cooked": []
+  },
+  {
+    "id": "ex-porretaerte",
+    "name": "Porretærte",
+    "time": 70,
+    "servings": 4,
+    "rating": 4,
+    "tags": ["vegetar", "eksempel"],
+    "ingredients": "200 g hvedemel\n100 g smør\n1 dl vand\n3 porrer\n3 æg\n2 dl piskefløde\n100 g revet ost\nsalt\npeber",
+    "notes": "1. Saml mel, smør, vand og en knivspids salt til en dej, og lad den hvile koldt i 20 minutter.\n2. Rul dejen ud i en tærteform, og forbag den ved 200 °C i 10 minutter.\n3. Skær porrerne i ringe og svits dem bløde.\n4. Pisk æg, fløde og ost sammen, og smag til.\n5. Fordel porrerne i bunden, hæld æggemassen over, og bag tærten i 30 minutter.",
+    "cooked": []
+  },
+  {
+    "id": "ex-carbonara",
+    "name": "Spaghetti carbonara",
+    "time": 25,
+    "servings": 4,
+    "rating": 4,
+    "tags": ["pasta", "hurtig", "eksempel"],
+    "ingredients": "400 g spaghetti\n150 g bacon i tern\n3 æg\n75 g parmesan\n1 fed hvidløg\nsalt\npeber",
+    "notes": "1. Kog spaghettien, og gem en kop af kogevandet.\n2. Steg bacon og hvidløg sprødt.\n3. Pisk æg og revet parmesan sammen med rigeligt peber.\n4. Vend den varme pasta med bacon, tag gryden af varmen, og rør æggemassen i. Spæd med kogevand, til sovsen er cremet."
+    ,"cooked": ["2026-11-28"]
+  },
+  {
+    "id": "ex-chili",
+    "name": "Chili sin carne",
+    "time": 45,
+    "servings": 4,
+    "rating": 3,
+    "tags": ["vegetar", "eksempel"],
+    "ingredients": "1 løg\n2 fed hvidløg\n1 rød peberfrugt\n2 dåser hakkede tomater\n1 dåse kidneybønner\n1 dåse sorte bønner\n2 tsk spidskommen\n1 tsk chilipulver\n3 dl ris\n1 dl creme fraiche\nolie\nsalt",
+    "notes": "1. Svits løg, hvidløg og peberfrugt i olie med spidskommen og chili.\n2. Tilsæt tomater og skyllede bønner, og lad det simre 25 minutter.\n3. Kog risene.\n4. Smag til med salt, og server med ris og en klat creme fraiche.",
+    "cooked": []
+  },
+  {
+    "id": "ex-frikadeller",
+    "name": "Frikadeller med kartofler og brun sovs",
+    "time": 60,
+    "servings": 4,
+    "rating": 5,
+    "tags": ["dansk", "klassiker", "eksempel"],
+    "ingredients": "500 g hakket svinekød\n1 løg\n1 æg\n1 dl mælk\n3 spsk hvedemel\n1 kg kartofler\n30 g smør\n3 dl bouillon\nsovsekulør\nsalt\npeber",
+    "notes": "1. Rør fars af kød, revet løg, æg, mælk, mel, salt og peber. Lad den hvile 15 minutter.\n2. Kog kartoflerne.\n3. Form frikadeller med en ske, og steg dem i smør ca. 6 minutter på hver side.\n4. Pisk bouillon og lidt mel i stegefedtet, kog sovsen igennem, og giv den farve med sovsekulør.",
+    "cooked": ["2026-11-02"]
+  },
+  {
+    "id": "ex-tacos",
+    "name": "Tacos",
+    "time": 30,
+    "servings": 4,
+    "rating": 4,
+    "tags": ["hurtig", "mexicansk", "eksempel"],
+    "ingredients": "500 g hakket oksekød\n1 pose tacokrydderi\n8 tortillas\n1 avocado\n2 tomater\n1 rødløg\n½ icebergsalat\n100 g revet cheddar\n1 dl creme fraiche\n1 lime",
+    "notes": "1. Brun kødet, og tilsæt tacokrydderi og lidt vand.\n2. Skær grøntsagerne i små stykker, og mos avocadoen med limesaft og salt.\n3. Varm tortillas, og lad alle samle deres egne tacos.",
+    "cooked": ["2026-11-21"]
+  },
+  {
+    "id": "ex-tomatsuppe",
+    "name": "Tomatsuppe med grilled cheese",
+    "time": 30,
+    "servings": 4,
+    "rating": 3,
+    "tags": ["vegetar", "suppe", "hurtig", "eksempel"],
+    "ingredients": "2 dåser flåede tomater\n1 løg\n2 fed hvidløg\n5 dl grøntsagsbouillon\n1 dl piskefløde\nfrisk basilikum\n8 skiver toastbrød\n150 g cheddar\nsmør\nsalt\npeber",
+    "notes": "1. Svits løg og hvidløg bløde, tilsæt tomater og bouillon, og lad det koge 15 minutter.\n2. Blend suppen med fløde og basilikum, og smag til.\n3. Læg ost mellem to skiver brød, smør ydersiden, og steg sandwichene gyldne på en pande.",
+    "cooked": []
+  },
+  {
+    "id": "ex-kyllingepasta",
+    "name": "Pasta med kylling, spinat og fløde",
+    "time": 25,
+    "servings": 4,
+    "rating": 4,
+    "tags": ["pasta", "kylling", "hurtig", "eksempel"],
+    "ingredients": "400 g pasta\n400 g kyllingebryst\n2 fed hvidløg\n150 g babyspinat\n2,5 dl madlavningsfløde\n50 g parmesan\nolie\nsalt\npeber",
+    "notes": "1. Kog pastaen.\n2. Steg kyllingestrimler i olie, og tilsæt hvidløg det sidste minut.\n3. Hæld fløden på, og lad den koge lidt ind. Vend spinaten i, til den falder sammen.\n4. Vend pastaen i sovsen med revet parmesan, og smag til med salt og peber.",
+    "cooked": []
+  }
+]
