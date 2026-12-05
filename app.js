@@ -4,21 +4,38 @@
 const KEY = 'aftensmad.v1';
 const DAY = 86400000;
 
-// Format: { recipes: [...], deleted: { id: tidspunkt } }
-// "deleted" husker sletninger, så en anden enhed ikke genopliver en slettet opskrift ved synk.
-const load = () => {
-  try {
-    const d = JSON.parse(localStorage.getItem(KEY));
-    if (Array.isArray(d)) return { recipes: d, deleted: {} }; // gammelt format
-    return { recipes: d?.recipes || [], deleted: d?.deleted || {} };
-  } catch { return { recipes: [], deleted: {} }; }
+// Format:
+//   recipes:  opskrifter
+//   shopping: indkøbsliste [{ id, text, recipe, done, updated }]
+//   useUp:    råvarer der gerne skal bruges op { items: [...], updated }
+//   staples:  basisvarer man altid har hjemme (kommer ikke på indkøbslisten)
+//   deleted:  { id: tidspunkt } – husker sletninger, så en anden enhed ikke genopliver dem ved synk
+const DEFAULT_STAPLES = ['salt', 'peber', 'vand', 'olie', 'olivenolie', 'rapsolie', 'sukker', 'mel'];
+const normalize = d => {
+  if (Array.isArray(d)) d = { recipes: d }; // gammelt format
+  d = d || {};
+  return {
+    recipes: d.recipes || [],
+    deleted: d.deleted || {},
+    shopping: d.shopping || [],
+    useUp: d.useUp || { items: [], updated: 0 },
+    staples: d.staples || { items: DEFAULT_STAPLES, updated: 0 },
+  };
 };
-let { recipes, deleted } = load();
+const load = () => {
+  try { return normalize(JSON.parse(localStorage.getItem(KEY))); }
+  catch { return normalize(null); }
+};
+let { recipes, deleted, shopping, useUp, staples } = load();
 
-const serialize = (recs = recipes, del = deleted) => JSON.stringify({
-  app: 'aftensmad', version: 2,
-  recipes: [...recs].sort((a, b) => (a.id < b.id ? -1 : 1)),
-  deleted: del,
+const byId = (a, b) => (a.id < b.id ? -1 : 1);
+const serialize = (s = { recipes, deleted, shopping, useUp, staples }) => JSON.stringify({
+  app: 'aftensmad', version: 3,
+  recipes: [...s.recipes].sort(byId),
+  shopping: [...s.shopping].sort(byId),
+  useUp: s.useUp,
+  staples: s.staples,
+  deleted: s.deleted,
 }, null, 2) + '\n';
 
 const saveLocal = () => {
@@ -33,19 +50,27 @@ const save = () => {
 
 // Fletter en anden samling ind i den lokale. Nyeste ændring vinder pr. opskrift,
 // og "lavet"-historikken samles fra begge.
-function merge(other) {
-  const del = { ...deleted };
-  for (const [id, t] of Object.entries(other.deleted || {})) del[id] = Math.max(del[id] || 0, t);
+function mergeById(mine, theirs, del, combine = (newer) => newer) {
   const map = new Map();
-  for (const r of [...recipes, ...(other.recipes || [])]) {
+  for (const r of [...mine, ...(theirs || [])]) {
     if (!r || !r.id) continue;
     const ex = map.get(r.id);
     if (!ex) { map.set(r.id, r); continue; }
     const newer = (r.updated || 0) > (ex.updated || 0) ? r : ex;
-    const cooked = [...new Set([...(ex.cooked || []), ...(r.cooked || [])])].sort();
-    map.set(r.id, { ...newer, cooked });
+    map.set(r.id, combine(newer, ex, r));
   }
-  recipes = [...map.values()].filter(r => !(del[r.id] >= (r.updated || 0)));
+  return [...map.values()].filter(r => !(del[r.id] >= (r.updated || 0)));
+}
+
+function merge(other) {
+  other = normalize(other);
+  const del = { ...deleted };
+  for (const [id, t] of Object.entries(other.deleted)) del[id] = Math.max(del[id] || 0, t);
+  recipes = mergeById(recipes, other.recipes, del, (newer, a, b) =>
+    ({ ...newer, cooked: [...new Set([...(a.cooked || []), ...(b.cooked || [])])].sort() }));
+  shopping = mergeById(shopping, other.shopping, del);
+  if ((other.useUp.updated || 0) > (useUp.updated || 0)) useUp = other.useUp;
+  if ((other.staples.updated || 0) > (staples.updated || 0)) staples = other.staples;
   deleted = del;
 }
 
@@ -100,21 +125,54 @@ const EMOJI = [
 ];
 const emojiFor = r => (EMOJI.find(([re]) => re.test(r.name + ' ' + (r.tags || []).join(' '))) || [, '🍽️'])[1];
 
+/* ---------- Ingredienser ----------
+   Ingredienser gemmes som tekst med én pr. linje. Hver linje sammenlignes med ord:
+   "oksekød" matcher "500 g hakket oksekød", og "tomat" matcher "tomater".
+   Lange ord matcher også som endelse ("fløde" → "piskefløde"). */
+const ingredientLines = r => (r.ingredients || '').split('\n').map(s => s.trim()).filter(s => /\p{L}{2,}/u.test(s));
+
+const words = s => s.toLowerCase().replace(/\([^)]*\)/g, ' ').match(/\p{L}+/gu) || [];
+const stem = w => (w.length > 4 ? w.replace(/(erne|ene|er|en|et|ne|e|r)$/u, '') : w);
+
+function termMatches(line, term) {
+  const tw = words(term);
+  if (!tw.length) return false;
+  const lw = words(line);
+  if (tw.length > 1) return lw.join(' ').includes(tw.join(' ')); // flere ord, f.eks. "creme fraiche"
+  const t = tw[0], ts = stem(t);
+  return lw.some(w => w === t || stem(w) === ts || (t.length >= 5 && w.endsWith(t)));
+}
+
+const useUpItems = () => useUp.items || [];
+const stapleItems = () => staples.items || [];
+
+// Hvilke af "brug op"-varerne indgår i opskriften?
+const usesUp = r => useUpItems().filter(t => ingredientLines(r).some(l => termMatches(l, t)));
+
+// Det der skal købes: alt undtagen basisvarer og det, du alligevel vil bruge op
+const toBuy = r => ingredientLines(r).filter(l =>
+  !stapleItems().some(t => termMatches(l, t)) && !useUpItems().some(t => termMatches(l, t)));
+
 /* ---------- Forslag ---------- */
 // Vægt: bedømmelse betyder mest, og retter du har lavet for nylig får lav vægt.
+// Retter der bruger flere af "brug op"-varerne vægtes højere.
 function weight(r) {
   const rating = r.rating || 3;
   const d = daysSince(r);
   const freshness = d === Infinity ? 1 : Math.min(d / 21, 1); // fuld vægt efter 3 uger
-  return Math.pow(rating, 2) * (0.05 + freshness);
+  const used = useUpItems().length ? usesUp(r).length : 0;
+  return Math.pow(rating, 2) * (0.05 + freshness) * (1 + 2 * used);
 }
 
-function candidates() {
+function candidates(onlyUsing = true) {
   const maxTime = +$('#pick-time').value || 0;
   const tag = $('#pick-tag').value;
-  return recipes.filter(r =>
+  const list = recipes.filter(r =>
     (!maxTime || !r.time || r.time <= maxTime) &&
     (!tag || (r.tags || []).includes(tag)));
+  // Skal noget bruges op, så foreslå kun retter med det – hvis der er nogen
+  const using = list.filter(r => usesUp(r).length);
+  return onlyUsing && using.length ? using : list;
 }
 
 function weightedPick(list, exclude = new Set()) {
@@ -159,14 +217,29 @@ function renderSuggestion() {
     <div class="emoji">${emojiFor(r)}</div>
     <h2>${esc(r.name)}</h2>
     <div class="meta">${meta}</div>
+    ${usesLine(r)}
     <div class="actions">
       <button class="primary" data-cook="${r.id}">👨‍🍳 Det laver vi!</button>
       <button class="secondary" data-open="${r.id}">Se opskrift</button>
+      ${shopButton(r)}
     </div>`;
 }
 
+function usesLine(r) {
+  const u = usesUp(r);
+  return u.length ? `<div class="uses">♻️ Bruger ${esc(u.join(', '))}</div>` : '';
+}
+
+function shopButton(r) {
+  const items = toBuy(r);
+  if (!items.length) return '';
+  const n = items.filter(l => !onList(l)).length;
+  if (!n) return `<button class="secondary" disabled>🛒 På listen</button>`;
+  return `<button class="secondary" data-shop="${r.id}">🛒 Sæt på indkøbsliste (${n})</button>`;
+}
+
 function suggestWeek() {
-  const list = candidates();
+  const list = candidates(false);
   if (!list.length) return toast(recipes.length ? 'Ingen opskrifter passer til filtrene' : 'Tilføj nogle opskrifter først');
   const days = ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag'];
   const start = (new Date().getDay() + 6) % 7; // i dag som første dag
@@ -182,13 +255,21 @@ function suggestWeek() {
       <button class="secondary" data-reroll="${i}" title="Nyt forslag">🎲</button>
     </div>`);
   }
+  rows.push(`<button id="btn-week-shop" class="secondary">🛒 Lav indkøbsliste for ugen</button>`);
   $('#week').innerHTML = rows.join('');
+}
+
+function shopWeek() {
+  const ids = [...$('#week').querySelectorAll('.day [data-open]')].map(el => el.dataset.open);
+  const n = ids.reduce((s, id) => s + addToList(recipes.find(r => r.id === id)), 0);
+  save();
+  toast(n ? `${n} varer sat på indkøbslisten 🛒` : 'Du har allerede det hele – eller det står på listen');
 }
 
 function reroll(btn) {
   const row = btn.closest('.day');
   const shown = new Set([...$('#week').querySelectorAll('[data-open]')].map(el => el.dataset.open));
-  const list = candidates();
+  const list = candidates(false);
   const r = weightedPick(list, shown.size < list.length ? shown : new Set([row.querySelector('[data-open]').dataset.open]));
   if (!r) return;
   const n = row.querySelector('.n');
@@ -201,8 +282,92 @@ function markCooked(id) {
   if (!r) return;
   r.cooked = r.cooked || [];
   if (lastCooked(r) !== today()) { r.cooked.push(today()); r.updated = Date.now(); }
+  // Det der skulle bruges op, er nu brugt
+  const used = usesUp(r);
+  if (used.length) useUp = { items: useUpItems().filter(t => !used.includes(t)), updated: Date.now() };
   save();
-  toast(`Velbekomme! ${r.name} er noteret 🍽️`);
+  toast(`Velbekomme! ${r.name} er noteret 🍽️${used.length ? ` – ${used.join(', ')} er brugt op` : ''}`);
+}
+
+/* ---------- Brug op ---------- */
+const splitTerms = s => s.split(/[,;\n]/).map(t => t.trim().toLowerCase()).filter(Boolean);
+
+function setUseUp(items) {
+  useUp = { items: [...new Set(items)], updated: Date.now() };
+  save();
+}
+function setStaples(items) {
+  staples = { items: [...new Set(items)].sort((a, b) => a.localeCompare(b, 'da')), updated: Date.now() };
+  save();
+}
+
+function renderUseUp() {
+  const items = useUpItems();
+  $('#useup-chips').innerHTML = items.map((t, i) =>
+    `<button class="chip on" data-useup-x="${i}" aria-label="Fjern ${esc(t)}">${esc(t)}<span class="x">✕</span></button>`).join('');
+  const ul = $('#useup-matches');
+  if (!items.length) { ul.innerHTML = ''; return; }
+  const hits = recipes
+    .map(r => ({ r, u: usesUp(r) }))
+    .filter(x => x.u.length)
+    .sort((a, b) => b.u.length - a.u.length || (b.r.rating || 3) - (a.r.rating || 3) || daysSince(b.r) - daysSince(a.r))
+    .slice(0, 6);
+  ul.innerHTML = hits.length
+    ? hits.map(({ r, u }) => `<li data-open="${r.id}">
+        <span>${emojiFor(r)}</span>
+        <span class="m-name">${esc(r.name)}</span>
+        <span class="m-uses">${esc(u.join(', '))}</span></li>`).join('')
+    : `<li class="muted" style="cursor:default">Ingen af dine opskrifter bruger det endnu.</li>`;
+}
+
+const addTerms = (input, getter, setter) => {
+  const terms = splitTerms(input.value);
+  input.value = '';
+  if (terms.length) setter([...getter(), ...terms]);
+};
+
+/* ---------- Indkøbsliste ---------- */
+const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+const onList = line => shopping.some(i => !i.done && norm(i.text) === norm(line));
+
+// Lægger det, der skal købes til en ret, på listen. Returnerer antal nye varer.
+function addToList(r) {
+  if (!r) return 0;
+  let n = 0;
+  for (const line of toBuy(r)) {
+    if (onList(line)) continue;
+    shopping.push({ id: uid(), text: line, recipe: r.name, done: false, updated: Date.now() });
+    n++;
+  }
+  return n;
+}
+
+function renderShop() {
+  const open = shopping.filter(i => !i.done).length;
+  const badge = $('#shop-count');
+  badge.textContent = open;
+  badge.hidden = !open;
+  const list = [...shopping].sort((a, b) => a.done - b.done);
+  $('#shop-list').innerHTML = list.length
+    ? list.map(i => `<li class="card shop-item ${i.done ? 'done' : ''}">
+        <input type="checkbox" data-shop-check="${i.id}" ${i.done ? 'checked' : ''} aria-label="Købt">
+        <span class="t">${esc(i.text)}${i.recipe ? `<span class="from">${esc(i.recipe)}</span>` : ''}</span>
+        <button class="del" data-shop-del="${i.id}" aria-label="Fjern">✕</button>
+      </li>`).join('')
+    : `<li class="empty">Indkøbslisten er tom.<br>Tryk 🛒 på en ret for at sætte ingredienserne på.</li>`;
+  $('#shop-actions').hidden = !list.length;
+  $('#staple-chips').innerHTML = stapleItems().map((t, i) =>
+    `<button class="chip" data-staple-x="${i}" aria-label="Fjern ${esc(t)}">${esc(t)}<span class="x">✕</span></button>`).join('');
+}
+
+function removeShopItems(pred) {
+  const now = Date.now();
+  shopping = shopping.filter(i => {
+    if (!pred(i)) return true;
+    deleted[i.id] = now;
+    return false;
+  });
+  save();
 }
 
 /* ---------- Liste ---------- */
@@ -262,6 +427,8 @@ function render() {
   if (current) current = recipes.find(r => r.id === current.id) || null;
   renderSuggestion();
   renderList();
+  renderUseUp();
+  renderShop();
 }
 
 /* ---------- Detaljer ---------- */
@@ -283,7 +450,9 @@ function openDetail(id) {
       ${(r.tags || []).map(t => `<span class="tag">${esc(t)}</span>`).join('')}
     </div>
     ${url ? `<p><a href="${esc(url)}" target="_blank" rel="noopener">🔗 Åbn opskriften</a></p>` : ''}
-    ${ingr.length ? `<h3>Ingredienser</h3><ul>${ingr.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
+    ${ingr.length ? `<h3>Ingredienser</h3><ul>${ingr.map(i =>
+      `<li>${esc(i)}${useUpItems().some(t => termMatches(i, t)) ? ' ♻️' : ''}</li>`).join('')}</ul>` : ''}
+    ${shopButton(r)}
     ${r.notes ? `<h3>Noter</h3><p class="notes">${esc(r.notes)}</p>` : ''}
     <p class="history">${ago(r)}${r.cooked && r.cooked.length ? ` · lavet ${r.cooked.length} gang${r.cooked.length > 1 ? 'e' : ''} i alt` : ''}</p>
     <div class="form-actions">
@@ -359,6 +528,168 @@ $('#btn-delete').onclick = () => {
     toast('Opskrift slettet');
   }
 };
+
+/* ---------- Hent opskrift fra link ----------
+   Browseren må ikke selv hente andre hjemmesider (CORS), så siden hentes gennem en
+   offentlig læsetjeneste. Opskriften findes i de strukturerede data (schema.org/Recipe),
+   som de fleste opskriftssider har til Google – enten som JSON-LD eller microdata. */
+const FETCHERS = [
+  u => fetch('https://r.jina.ai/' + u, { headers: { 'X-Return-Format': 'html' }, signal: AbortSignal.timeout(25000) }),
+  u => fetch('https://api.allorigins.win/raw?url=' + encodeURIComponent(u), { signal: AbortSignal.timeout(20000) }),
+];
+
+async function fetchHtml(url) {
+  for (const f of FETCHERS) {
+    try {
+      const res = await f(url);
+      if (!res.ok) continue;
+      const html = await res.text();
+      if (html.length > 500) return html;
+    } catch { /* prøv den næste */ }
+  }
+  throw new Error('Kunne ikke hente siden');
+}
+
+const isRecipe = o => o && [].concat(o['@type'] || []).some(t => /Recipe$/i.test(t));
+const decode = s => {
+  const t = document.createElement('textarea');
+  t.innerHTML = String(s ?? '');
+  return t.value.replace(/\s+/g, ' ').trim();
+};
+const minutes = iso => {
+  const m = /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?/i.exec(String(iso || ''));
+  if (!m) return 0;
+  return (+m[1] || 0) * 1440 + (+m[2] || 0) * 60 + (+m[3] || 0);
+};
+const firstInt = v => { const m = /\d+/.exec([].concat(v || '').join(' ')); return m ? +m[0] : null; };
+
+function findJsonLd(doc) {
+  const out = [];
+  const walk = o => {
+    if (!o || typeof o !== 'object') return;
+    if (Array.isArray(o)) return o.forEach(walk);
+    if (isRecipe(o)) out.push(o);
+    if (o['@graph']) walk(o['@graph']);
+    if (o.mainEntity) walk(o.mainEntity);
+  };
+  doc.querySelectorAll('script[type="application/ld+json"]').forEach(s => {
+    try { walk(JSON.parse(s.textContent)); } catch {}
+  });
+  return out[0] || null;
+}
+
+// Tekst med linjeskift for afsnit/lister
+function blockText(el) {
+  const c = el.cloneNode(true);
+  c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+  c.querySelectorAll('p,li,h1,h2,h3,h4,h5,div').forEach(b => b.append('\n'));
+  return c.textContent.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+}
+
+function instructionsText(ins) {
+  const steps = [];
+  const walk = x => {
+    if (!x) return;
+    if (Array.isArray(x)) return x.forEach(walk);
+    if (typeof x === 'string') {
+      // én tekstblok kan indeholde flere trin adskilt af linjeskift eller HTML
+      x.split(/<br\s*\/?>|<\/p>|<\/li>|\n/i)
+        .map(s => decode(s.replace(/<[^>]+>/g, ' ')))
+        .forEach(s => s && steps.push(s));
+      return;
+    }
+    if (x.itemListElement) { if (x.name) steps.push(`— ${decode(x.name)} —`); return walk(x.itemListElement); }
+    walk(x.text || x.name);
+  };
+  walk(ins);
+  let n = 0;
+  return steps.filter(Boolean).map(s => (s.startsWith('—') ? s : `${++n}. ${s}`)).join('\n');
+}
+
+function fromJsonLd(r) {
+  const time = minutes(r.totalTime) || (minutes(r.prepTime) + minutes(r.cookTime));
+  const kw = typeof r.keywords === 'string' ? r.keywords.split(',') : [].concat(r.keywords || []);
+  return {
+    name: decode(r.name || r.headline),
+    time,
+    servings: firstInt(r.recipeYield),
+    ingredients: [].concat(r.recipeIngredient || r.ingredients || []).map(decode).filter(Boolean).join('\n'),
+    notes: instructionsText(r.recipeInstructions),
+    tags: [...[].concat(r.recipeCuisine || []), ...kw],
+  };
+}
+
+function fromMicrodata(doc) {
+  const root = doc.querySelector('[itemtype*="schema.org/Recipe" i]');
+  if (!root) return null;
+  // kun egenskaber der hører til selve opskriften (ikke f.eks. kommentarer)
+  const props = p => [...root.querySelectorAll(`[itemprop~="${p}"]`)]
+    .filter(el => el.parentElement.closest('[itemscope]') === root);
+  const val = el => el && (el.getAttribute('content') || el.getAttribute('datetime') || el.textContent.trim());
+  const one = p => val(props(p)[0]);
+  const kw = (one('keywords') || '').split(',');
+  return {
+    name: decode(one('name') || one('headline')),
+    time: minutes(one('totalTime')) || (minutes(one('prepTime')) + minutes(one('cookTime'))),
+    servings: firstInt(one('recipeYield')),
+    ingredients: props('recipeIngredient').map(el => decode(el.textContent)).filter(Boolean).join('\n'),
+    notes: (() => {
+      const els = props('recipeInstructions');
+      const lines = els.flatMap(el => blockText(el).split('\n'));
+      return lines.map((l, i) => `${i + 1}. ${l}`).join('\n');
+    })(),
+    tags: [one('recipeCuisine'), ...kw],
+  };
+}
+
+async function importFromUrl() {
+  const E = form.elements;
+  const url = E.url.value.trim();
+  const msg = $('#fetch-msg');
+  const btn = $('#btn-fetch');
+  if (!safeUrl(url)) { msg.className = 'fetch-msg err'; msg.textContent = 'Skriv et link, der starter med https://'; return; }
+  msg.className = 'fetch-msg';
+  msg.textContent = '⏳ Henter opskriften…';
+  btn.disabled = true;
+  try {
+    const doc = new DOMParser().parseFromString(await fetchHtml(url), 'text/html');
+    const ld = findJsonLd(doc);
+    const r = ld ? fromJsonLd(ld) : fromMicrodata(doc);
+    if (!r) {
+      // Ingen opskriftsdata – tag i det mindste titlen
+      const title = doc.querySelector('meta[property="og:title"]')?.content || doc.querySelector('h1')?.textContent || '';
+      if (title && !E.name.value) E.name.value = decode(title);
+      throw new Error('Fandt ingen opskrift på siden – udfyld selv resten.');
+    }
+    const fill = (field, v) => { if (v && !String(E[field].value).trim()) E[field].value = v; };
+    fill('name', r.name);
+    fill('time', r.time ? Math.max(5, Math.round(r.time / 5) * 5) : '');
+    fill('servings', r.servings);
+    fill('ingredients', r.ingredients);
+    fill('notes', r.notes);
+    const tags = [...new Set([
+      ...E.tags.value.split(','),
+      ...r.tags.map(t => decode(t).toLowerCase()).filter(t => t && t.length <= 20 && !/^(aftensmad|middag|dinner|hovedret|main course)$/.test(t)).slice(0, 4),
+    ].map(t => t.trim()).filter(Boolean))];
+    E.tags.value = tags.join(', ');
+    const n = r.ingredients ? r.ingredients.split('\n').length : 0;
+    msg.textContent = `✅ Hentet${n ? ` – ${n} ingredienser` : ''}. Tjek felterne og giv den stjerner.`;
+  } catch (err) {
+    msg.className = 'fetch-msg err';
+    msg.textContent = err.message.startsWith('Fandt') ? err.message : 'Kunne ikke hente siden. Tjek linket, eller udfyld selv.';
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('#btn-fetch').onclick = importFromUrl;
+// Indsætter man et link i en ny opskrift, hentes den automatisk
+form.elements.url.addEventListener('paste', () => setTimeout(() => {
+  if (!form.elements.name.value.trim()) importFromUrl();
+}));
+form.elements.url.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); importFromUrl(); }
+});
 
 /* ---------- Eksport / import ---------- */
 $('#btn-export').onclick = () => {
@@ -457,7 +788,7 @@ async function syncNow() {
       if (serialize() !== before) render();
 
       // Er GitHub-filen allerede identisk med det flettede resultat, så skriv ikke.
-      if (sha && serialize() === serialize(data.recipes || [], data.deleted || {})) {
+      if (sha && serialize() === serialize(normalize(data))) {
         setStatus('ok', `Synkroniseret ${new Date().toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' })}`);
         return;
       }
@@ -574,10 +905,21 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
 });
 
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-open],[data-cook],[data-edit],[data-reroll],[data-tag],[data-star],[data-close]');
+  if (e.target.closest('#btn-week-shop')) return shopWeek();
+  const el = e.target.closest('[data-open],[data-cook],[data-edit],[data-reroll],[data-tag],[data-star],[data-close],[data-shop],[data-shop-del],[data-useup-x],[data-staple-x]');
   if (!el) return;
   const ds = el.dataset;
-  if ('cook' in ds) { markCooked(ds.cook); $('#detail').close(); }
+  if ('shop' in ds) {
+    const r = recipes.find(x => x.id === ds.shop);
+    const n = addToList(r);
+    save();
+    if ($('#detail').open) openDetail(r.id); // opdatér knappen
+    toast(`${n} varer sat på indkøbslisten 🛒`);
+  }
+  else if ('shopDel' in ds) removeShopItems(i => i.id === ds.shopDel);
+  else if ('useupX' in ds) setUseUp(useUpItems().filter((_, i) => i !== +ds.useupX));
+  else if ('stapleX' in ds) setStaples(stapleItems().filter((_, i) => i !== +ds.stapleX));
+  else if ('cook' in ds) { markCooked(ds.cook); $('#detail').close(); }
   else if ('open' in ds) openDetail(ds.open);
   else if ('edit' in ds) openForm(ds.edit);
   else if ('reroll' in ds) reroll(el);
@@ -585,6 +927,39 @@ document.addEventListener('click', e => {
   else if ('star' in ds) setStars(+ds.star);
   else if ('close' in ds) el.closest('dialog').close();
 });
+
+// Indkøbsliste
+document.addEventListener('change', e => {
+  const id = e.target.dataset?.shopCheck;
+  if (!id) return;
+  const i = shopping.find(x => x.id === id);
+  if (i) { i.done = e.target.checked; i.updated = Date.now(); save(); }
+});
+$('#shop-add').addEventListener('submit', e => {
+  e.preventDefault();
+  const items = $('#shop-input').value.split(/[,;\n]/).map(s => s.trim()).filter(Boolean);
+  $('#shop-input').value = '';
+  for (const text of items) if (!onList(text)) shopping.push({ id: uid(), text, recipe: '', done: false, updated: Date.now() });
+  if (items.length) save();
+});
+$('#btn-shop-clear-done').onclick = () => removeShopItems(i => i.done);
+$('#btn-shop-clear').onclick = () => { if (confirm('Ryd hele indkøbslisten?')) removeShopItems(() => true); };
+$('#btn-shop-share').onclick = async () => {
+  const text = shopping.filter(i => !i.done).map(i => `• ${i.text}`).join('\n');
+  if (!text) return toast('Alt er købt 🎉');
+  try {
+    if (navigator.share) await navigator.share({ title: 'Indkøbsliste', text });
+    else { await navigator.clipboard.writeText(text); toast('Listen er kopieret'); }
+  } catch { /* brugeren annullerede */ }
+};
+
+// Brug op & basisvarer: Enter, komma eller når man forlader feltet
+for (const [sel, get, set] of [['#useup-input', useUpItems, setUseUp], ['#staple-input', stapleItems, setStaples]]) {
+  const input = $(sel);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addTerms(input, get, set); } });
+  input.addEventListener('input', () => { if (/[,;]/.test(input.value)) addTerms(input, get, set); });
+  input.addEventListener('blur', () => addTerms(input, get, set));
+}
 
 // luk dialog ved klik udenfor
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));

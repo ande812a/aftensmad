@@ -16,8 +16,9 @@
       <button id="btn-settings" class="icon-btn" title="Synkronisering mellem enheder" aria-label="Indstillinger">⚙️</button>
     </div>
     <nav class="tabs" role="tablist">
-      <button class="tab active" data-view="pick" role="tab">Hvad skal vi have?</button>
-      <button class="tab" data-view="list" role="tab">Opskrifter <span id="count" class="badge">0</span></button>
+      <button class="tab active" data-view="pick" role="tab">🎲 Vælg</button>
+      <button class="tab" data-view="list" role="tab">📖 Opskrifter <span id="count" class="badge">0</span></button>
+      <button class="tab" data-view="shop" role="tab">🛒 Indkøb <span id="shop-count" class="badge" hidden>0</span></button>
     </nav>
   </header>
 
@@ -37,6 +38,13 @@
         <label>Kategori
           <select id="pick-tag"><option value="">Alle</option></select>
         </label>
+      </div>
+
+      <div class="card useup">
+        <label for="useup-input">♻️ Skal noget bruges op?</label>
+        <div class="chips" id="useup-chips"></div>
+        <input id="useup-input" placeholder="F.eks. fløde, porrer, kylling" autocomplete="off" enterkeyhint="done">
+        <ul id="useup-matches" class="matches"></ul>
       </div>
 
       <div id="suggestion" class="suggestion card"></div>
@@ -73,6 +81,26 @@
         </div>
       </details>
     </section>
+    <!-- INDKØB -->
+    <section id="view-shop" class="view">
+      <form id="shop-add" class="list-tools">
+        <input id="shop-input" placeholder="Tilføj vare…" autocomplete="off" enterkeyhint="done">
+        <button class="primary" type="submit">Tilføj</button>
+      </form>
+      <ul id="shop-list" class="shop-list"></ul>
+      <div class="row shop-actions" id="shop-actions">
+        <button id="btn-shop-share" class="secondary">📤 Del liste</button>
+        <button id="btn-shop-clear-done" class="secondary">✔ Fjern købte</button>
+        <button id="btn-shop-clear" class="danger">Ryd listen</button>
+      </div>
+
+      <details class="card data">
+        <summary>Har altid hjemme</summary>
+        <p>Disse varer kommer aldrig på indkøbslisten.</p>
+        <div class="chips" id="staple-chips"></div>
+        <input id="staple-input" placeholder="Tilføj, f.eks. smør" autocomplete="off" enterkeyhint="done">
+      </details>
+    </section>
   </main>
 
   <button id="fab" class="fab" aria-label="Tilføj opskrift">＋</button>
@@ -82,8 +110,14 @@
     <form id="form" method="dialog">
       <h2 id="form-title">Ny opskrift</h2>
       <input type="hidden" name="id">
+      <label>Link til opskrift
+        <span class="url-row">
+          <input name="url" type="url" inputmode="url" placeholder="Indsæt et link – så udfyldes resten automatisk">
+          <button type="button" id="btn-fetch" class="secondary">Hent</button>
+        </span>
+      </label>
+      <p id="fetch-msg" class="fetch-msg" role="status"></p>
       <label>Navn *<input name="name" required placeholder="F.eks. Lasagne"></label>
-      <label>Link til opskrift<input name="url" type="url" placeholder="https://…"></label>
       <div class="row">
         <label>Tid (min)<input name="time" type="number" min="0" step="5" inputmode="numeric"></label>
         <label>Antal personer<input name="servings" type="number" min="1" inputmode="numeric"></label>

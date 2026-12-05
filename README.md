@@ -3,8 +3,11 @@
 En lille app til at samle de aftensmadsopskrifter, du godt kan lide, og få hjælp til at vælge, hvad du skal lave.
 
 - **Saml opskrifter**: navn, link, tid, bedømmelse (1–5 ★), kategorier, ingredienser og noter.
+- **Hent fra link**: indsæt et link til en opskrift, så udfyldes navn, tid, antal personer, ingredienser og fremgangsmåde automatisk. Det virker på de fleste opskriftssider (f.eks. Valdemarsro, Arla og Madens Verden), fordi de har strukturerede opskriftsdata til Google. Siden hentes gennem den gratis tjeneste [Jina Reader](https://jina.ai/reader/), da en browser ikke selv må hente andre hjemmesider. Tjenesten ser altså, hvilket link du henter.
 - **Foreslå en ret**: vælger tilfældigt, men vægter dine favoritter højest og undgår retter, du har lavet inden for de sidste ~3 uger. Kan filtreres på tid og kategori.
 - **Foreslå hele ugen**: en madplan for 7 dage, hvor du kan slå enkelte dage om med 🎲.
+- **♻️ Brug op**: skriv de råvarer, der skal bruges (f.eks. "fløde, porrer"), og få retter der bruger dem. Laver du retten, fjernes varerne igen.
+- **🛒 Indkøbsliste**: sæt ingredienserne fra en ret eller hele ugeplanen på listen. Basisvarer ("Har altid hjemme") og det, du vil bruge op, kommer ikke med. Listen kan krydses af, deles og synkroniseres mellem enhederne.
 - **"Det laver vi!"** noterer, at retten er lavet i dag, så den ikke bliver foreslået igen lige med det samme.
 
 Der er ingen server: alt er almindelig HTML, CSS og JavaScript.

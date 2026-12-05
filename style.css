@@ -39,6 +39,37 @@ h1 { font-size: 1.5rem; margin: 20px 0 12px; }
 h2 { margin: 0 0 12px; }
 a { color: var(--accent); }
 
+/* Brug op */
+.useup { margin-top: 12px; padding-bottom: 12px; }
+.useup > label { color: var(--text); font-weight: 600; margin-bottom: 0; }
+.useup .chips { margin: 8px 0; }
+.useup .chips:empty { margin: 4px 0; }
+.chip .x { margin-left: 4px; opacity: .7; }
+.matches { list-style: none; margin: 8px 0 0; padding: 0; }
+.matches:empty { display: none; }
+.matches li { display: flex; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.matches li .m-name { font-weight: 600; flex: 1; }
+.matches li .m-uses { color: var(--muted); font-size: .85rem; text-align: right; }
+.uses { margin-top: 8px; color: var(--muted); }
+
+/* Indkøb */
+.shop-list { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.shop-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.shop-item input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
+.shop-item .t { flex: 1; min-width: 0; }
+.shop-item .from { display: block; color: var(--muted); font-size: .8rem; }
+.shop-item.done .t { text-decoration: line-through; color: var(--muted); }
+.shop-item .del { background: none; border: 0; color: var(--muted); padding: 4px 8px; }
+.shop-actions { margin-top: 8px; }
+.shop-group { color: var(--muted); font-size: .8rem; margin: 12px 0 0; text-transform: uppercase; letter-spacing: .04em; }
+
+.url-row { display: flex; gap: 8px; margin-top: 4px; }
+.url-row input { margin: 0; }
+.url-row button { flex-shrink: 0; }
+.fetch-msg { font-size: .85rem; color: var(--muted); margin: -6px 0 12px; }
+.fetch-msg:empty { display: none; }
+.fetch-msg.err { color: var(--danger); }
+
 .title-row { display: flex; align-items: center; gap: 4px; }
 .title-row h1 { flex: 1; }
 .icon-btn { background: none; border: 0; padding: 6px 8px; font-size: 1.2rem; color: var(--muted); }
@@ -161,3 +192,5 @@ dialog::backdrop { background: rgba(20, 12, 6, .5); }
   opacity: 0; pointer-events: none; transition: .25s; max-width: calc(100vw - 32px);
 }
 .toast.show { opacity: 1; transform: translateX(-50%); }
+
+.form-actions { flex-wrap: wrap; }
