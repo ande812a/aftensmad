@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="da">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aftensmad</title>
+  <meta name="theme-color" content="#c2562d">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍲</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="title-row">
+      <h1>🍲 Aftensmad</h1>
+      <button id="sync-status" class="icon-btn" data-state="off" title="Synkronisering"></button>
+      <button id="btn-settings" class="icon-btn" title="Synkronisering mellem enheder" aria-label="Indstillinger">⚙️</button>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-view="pick" role="tab">Hvad skal vi have?</button>
+      <button class="tab" data-view="list" role="tab">Opskrifter <span id="count" class="badge">0</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- VÆLG -->
+    <section id="view-pick" class="view active">
+      <div class="filters card">
+        <label>Max tid
+          <select id="pick-time">
+            <option value="">Ligegyldigt</option>
+            <option value="20">20 min</option>
+            <option value="30">30 min</option>
+            <option value="45">45 min</option>
+            <option value="60">1 time</option>
+          </select>
+        </label>
+        <label>Kategori
+          <select id="pick-tag"><option value="">Alle</option></select>
+        </label>
+      </div>
+
+      <div id="suggestion" class="suggestion card"></div>
+
+      <div class="pick-actions">
+        <button id="btn-pick" class="primary big">🎲 Foreslå en ret</button>
+        <button id="btn-week" class="secondary">📅 Foreslå hele ugen</button>
+      </div>
+
+      <div id="week" class="week"></div>
+      <p class="hint">Forslagene vægter dine favoritter højest og undgår retter, du har lavet for nylig.</p>
+    </section>
+
+    <!-- LISTE -->
+    <section id="view-list" class="view">
+      <div class="list-tools">
+        <input id="search" type="search" placeholder="Søg i navn, ingredienser, noter…">
+        <select id="sort">
+          <option value="name">A–Å</option>
+          <option value="rating">Bedst bedømt</option>
+          <option value="recent">Senest lavet</option>
+          <option value="oldest">Længst siden</option>
+        </select>
+      </div>
+      <div id="tag-filter" class="chips"></div>
+      <ul id="recipes" class="recipes"></ul>
+
+      <details class="card data">
+        <summary>Sikkerhedskopi &amp; flyt til anden enhed</summary>
+        <p>Opskrifterne gemmes i denne browser. Eksportér dem for at tage en backup eller flytte dem til din telefon.</p>
+        <div class="row">
+          <button id="btn-export" class="secondary">⬇️ Eksportér</button>
+          <label class="secondary file-btn">⬆️ Importér<input id="file-import" type="file" accept=".json,application/json" hidden></label>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <button id="fab" class="fab" aria-label="Tilføj opskrift">＋</button>
+
+  <!-- FORMULAR -->
+  <dialog id="dlg">
+    <form id="form" method="dialog">
+      <h2 id="form-title">Ny opskrift</h2>
+      <input type="hidden" name="id">
+      <label>Navn *<input name="name" required placeholder="F.eks. Lasagne"></label>
+      <label>Link til opskrift<input name="url" type="url" placeholder="https://…"></label>
+      <div class="row">
+        <label>Tid (min)<input name="time" type="number" min="0" step="5" inputmode="numeric"></label>
+        <label>Antal personer<input name="servings" type="number" min="1" inputmode="numeric"></label>
+      </div>
+      <fieldset class="rating-input">
+        <legend>Hvor god er den?</legend>
+        <div class="stars" id="star-input"></div>
+        <input type="hidden" name="rating" value="3">
+      </fieldset>
+      <label>Kategorier <small>(adskilt med komma)</small>
+        <input name="tags" list="tag-list" placeholder="vegetar, hurtig, fisk">
+        <datalist id="tag-list"></datalist>
+      </label>
+      <label>Ingredienser <small>(én pr. linje)</small><textarea name="ingredients" rows="5"></textarea></label>
+      <label>Noter / fremgangsmåde<textarea name="notes" rows="4"></textarea></label>
+      <div class="form-actions">
+        <button type="button" id="btn-delete" class="danger">Slet</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-cancel" class="secondary">Annullér</button>
+        <button type="submit" class="primary">Gem</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SYNK-INDSTILLINGER -->
+  <dialog id="settings">
+    <form id="settings-form">
+      <h2>☁️ Synkronisering</h2>
+      <p class="muted">Samlingen gemmes som <code>recipes.json</code> i dit GitHub-repository, så alle dine enheder ser de samme opskrifter. Hver enhed skal forbindes én gang med et token.</p>
+      <details class="howto">
+        <summary>Sådan laver du et token</summary>
+        <ol>
+          <li>Åbn <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → Fine-grained token</a>.</li>
+          <li>Giv det et navn, og sæt udløb til f.eks. 1 år.</li>
+          <li>Under <em>Repository access</em>: vælg <em>Only select repositories</em> og vælg app'ens repository.</li>
+          <li>Under <em>Permissions → Repository permissions</em>: sæt <em>Contents</em> til <em>Read and write</em>.</li>
+          <li>Tryk <em>Generate token</em> og kopiér det herind.</li>
+        </ol>
+        <p class="muted">Tokenet gemmes kun i browseren på denne enhed og kan kun ændre filer i det ene repository.</p>
+      </details>
+      <div class="row">
+        <label>GitHub-bruger<input name="owner" required autocapitalize="off" autocomplete="off"></label>
+        <label>Repository<input name="repo" required autocapitalize="off" autocomplete="off"></label>
+      </div>
+      <label>Branch<input name="branch" value="main" autocapitalize="off" autocomplete="off"></label>
+      <label>Token<input name="token" type="password" required autocomplete="off" placeholder="github_pat_…"></label>
+      <p id="settings-msg" class="msg" role="alert"></p>
+      <div class="form-actions">
+        <button type="button" id="btn-disconnect" class="danger">Slå fra</button>
+        <span class="spacer"></span>
+        <button type="button" id="btn-settings-cancel" class="secondary">Annullér</button>
+        <button type="submit" class="primary">Forbind</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DETALJER -->
+  <dialog id="detail"></dialog>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
