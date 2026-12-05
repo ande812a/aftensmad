@@ -658,8 +658,14 @@ function nameFromUrl(url) {
 }
 
 // Sider der beskytter sig mod robotter viser en ventesides i stedet for opskriften
-const isBlockedPage = doc => /just a moment|attention required|access denied|forbidden|captcha|are you a robot|verify you are human|enable javascript/i
-  .test(doc.title + ' ' + (doc.querySelector('h1')?.textContent || ''));
+const BLOCK_RE = /just a moment|one moment|checking (your|the) browser|checking if the site|security check|verify(ing)? (you are|that you are) (a )?human|are you a robot|attention required|access denied|forbidden|captcha|ddos|bot protection|please wait|enable (javascript|cookies)/i;
+const isBlockedPage = doc => BLOCK_RE.test([doc.title, doc.querySelector('h1')?.textContent, doc.body?.textContent?.slice(0, 500)].join(' '));
+
+// Ligner en sidetitel opskriften i adressen? (fanger ventesider og forsider, vi ikke kender)
+const titleMatchesUrl = (title, url) => {
+  const slugWords = new Set(words(nameFromUrl(url)).filter(w => w.length > 3));
+  return !slugWords.size || words(title).some(w => slugWords.has(w));
+};
 
 // Udfylder formularen ud fra en fundet opskrift (felter man selv har skrevet i bevares)
 function fillForm(r) {
@@ -698,12 +704,12 @@ async function importFromUrl() {
   try {
     let doc = null;
     try { doc = new DOMParser().parseFromString(await fetchHtml(url), 'text/html'); } catch {}
-    if (!doc || isBlockedPage(doc)) { fallbackName(); return setFetchMsg(BLOCKED_MSG, true, true); }
-    const ld = findJsonLd(doc);
-    const r = ld ? fromJsonLd(ld) : fromMicrodata(doc);
+    const ld = doc && findJsonLd(doc);
+    const r = doc && (ld ? fromJsonLd(ld) : fromMicrodata(doc));
+    if (!r && (!doc || isBlockedPage(doc))) { fallbackName(); return setFetchMsg(BLOCKED_MSG, true, true); }
     if (!r) {
-      const title = doc.querySelector('meta[property="og:title"]')?.content || doc.querySelector('h1')?.textContent || '';
-      if (title && !E.name.value.trim()) E.name.value = decode(title);
+      const title = decode(doc.querySelector('meta[property="og:title"]')?.content || doc.querySelector('h1')?.textContent || '');
+      if (title && !E.name.value.trim() && titleMatchesUrl(title, url)) E.name.value = title;
       fallbackName();
       return setFetchMsg('Fandt ingen opskrift på siden. Linket og navnet er gemt – udfyld selv resten.', true);
     }
@@ -773,38 +779,6 @@ form.elements.url.addEventListener('paste', () => setTimeout(() => {
 form.elements.url.addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); importFromUrl(); }
 });
-
-/* ---------- Eksport / import ---------- */
-$('#btn-export').onclick = () => {
-  const blob = new Blob([serialize()], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `aftensmad-${today()}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
-
-$('#file-import').onchange = async e => {
-  const file = e.target.files[0];
-  e.target.value = '';
-  if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    const incoming = Array.isArray(data) ? data : data.recipes;
-    if (!Array.isArray(incoming)) throw new Error();
-    let added = 0, updated = 0;
-    const now = Date.now();
-    const clean = incoming.filter(r => r && r.name).map(r => {
-      recipes.some(x => x.id === r.id) ? updated++ : added++;
-      return { cooked: [], tags: [], ...r, id: r.id || uid(), updated: now };
-    });
-    merge({ recipes: clean, deleted: {} });
-    save();
-    toast(`Importeret: ${added} nye, ${updated} opdateret`);
-  } catch {
-    toast('Filen kunne ikke læses');
-  }
-};
 
 /* ---------- Synkronisering via GitHub ----------
    Samlingen gemmes som recipes.json i dit eget repository via GitHub's API.

@@ -72,19 +72,6 @@
       <div id="tag-filter" class="chips"></div>
       <ul id="recipes" class="recipes"></ul>
 
-      <button class="card bm-entry" data-bookmarklet-help>
-        <strong>📌 Gem opskrifter direkte fra andre sider</strong>
-        <span class="muted">Virker også på sider som Gourministeriet, der ikke kan hentes via link.</span>
-      </button>
-
-      <details class="card data">
-        <summary>Sikkerhedskopi &amp; flyt til anden enhed</summary>
-        <p>Opskrifterne gemmes i denne browser. Eksportér dem for at tage en backup eller flytte dem til din telefon.</p>
-        <div class="row">
-          <button id="btn-export" class="secondary">⬇️ Eksportér</button>
-          <label class="secondary file-btn">⬆️ Importér<input id="file-import" type="file" accept=".json,application/json" hidden></label>
-        </div>
-      </details>
     </section>
     <!-- INDKØB -->
     <section id="view-shop" class="view">
@@ -170,6 +157,7 @@
       <label>Branch<input name="branch" value="main" autocapitalize="off" autocomplete="off"></label>
       <label>Token<input name="token" type="password" required autocomplete="off" placeholder="github_pat_…"></label>
       <p id="settings-msg" class="msg" role="alert"></p>
+      <p class="muted"><a href="#" data-bookmarklet-help>📌 “Gem i Aftensmad”-bogmærke</a> – gem opskrifter fra sider, der ikke kan hentes via link.</p>
       <div class="form-actions">
         <button type="button" id="btn-disconnect" class="danger">Slå fra</button>
         <span class="spacer"></span>
