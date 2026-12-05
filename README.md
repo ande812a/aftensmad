@@ -4,6 +4,7 @@ En lille app til at samle de aftensmadsopskrifter, du godt kan lide, og få hjæ
 
 - **Saml opskrifter**: navn, link, tid, bedømmelse (1–5 ★), kategorier, ingredienser og noter.
 - **Hent fra link**: indsæt et link til en opskrift, så udfyldes navn, tid, antal personer, ingredienser og fremgangsmåde automatisk. Det virker på de fleste opskriftssider (f.eks. Valdemarsro, Arla og Madens Verden), fordi de har strukturerede opskriftsdata til Google. Siden hentes gennem den gratis tjeneste [Jina Reader](https://jina.ai/reader/), da en browser ikke selv må hente andre hjemmesider. Tjenesten ser altså, hvilket link du henter.
+- **📌 "Gem i Aftensmad"-bogmærke**: nogle sider (f.eks. Gourministeriet) blokerer automatiske hentninger. Bogmærket køres på opskriftssiden i din egen browser og sender opskriften til appen. Vejledning findes i appen under *Opskrifter*.
 - **Foreslå en ret**: vælger tilfældigt, men vægter dine favoritter højest og undgår retter, du har lavet inden for de sidste ~3 uger. Kan filtreres på tid og kategori.
 - **Foreslå hele ugen**: en madplan for 7 dage, hvor du kan slå enkelte dage om med 🎲.
 - **♻️ Brug op**: skriv de råvarer, der skal bruges (f.eks. "fløde, porrer"), og få retter der bruger dem. Laver du retten, fjernes varerne igen.

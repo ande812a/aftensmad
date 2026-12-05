@@ -489,9 +489,10 @@ function openForm(id) {
   setStars(r.rating || 3);
   $('#form-title').textContent = r.id ? 'Redigér opskrift' : 'Ny opskrift';
   $('#btn-delete').hidden = !r.id;
+  $('#fetch-msg').textContent = '';
   $('#detail').close();
-  dlg.showModal();
-  if (!r.id) form.elements.name.focus();
+  if (!dlg.open) dlg.showModal();
+  if (!r.id) form.elements.url.focus();
 }
 
 form.addEventListener('submit', e => {
@@ -642,45 +643,127 @@ function fromMicrodata(doc) {
   };
 }
 
+// Navn ud fra adressen: ".../ravioli-med-kylling-salvie-og-floede/" → "Ravioli med kylling salvie og fløde"
+function nameFromUrl(url) {
+  try {
+    const slug = new URL(url).pathname.split('/').filter(Boolean).pop() || '';
+    const text = decodeURIComponent(slug)
+      .replace(/\.(html?|php|aspx?)$/i, '')
+      .replace(/[-_+]+/g, ' ')
+      .replace(/\b\d+\b/g, ' ')
+      .replace(/oe/g, 'ø').replace(/aa/g, 'å').replace(/ae/g, 'æ') // danske bogstaver skrives ofte sådan i adresser
+      .replace(/\s+/g, ' ').trim();
+    return text ? text[0].toUpperCase() + text.slice(1) : '';
+  } catch { return ''; }
+}
+
+// Sider der beskytter sig mod robotter viser en ventesides i stedet for opskriften
+const isBlockedPage = doc => /just a moment|attention required|access denied|forbidden|captcha|are you a robot|verify you are human|enable javascript/i
+  .test(doc.title + ' ' + (doc.querySelector('h1')?.textContent || ''));
+
+// Udfylder formularen ud fra en fundet opskrift (felter man selv har skrevet i bevares)
+function fillForm(r) {
+  const E = form.elements;
+  const fill = (field, v) => { if (v && !String(E[field].value).trim()) E[field].value = v; };
+  fill('name', r.name);
+  fill('time', r.time ? Math.max(5, Math.round(r.time / 5) * 5) : '');
+  fill('servings', r.servings);
+  fill('ingredients', r.ingredients);
+  fill('notes', r.notes);
+  const tags = [...new Set([
+    ...E.tags.value.split(','),
+    ...(r.tags || []).map(t => decode(t).toLowerCase()).filter(t => t && t.length <= 20 && !/^(aftensmad|middag|dinner|hovedret|main course)$/.test(t)).slice(0, 4),
+  ].map(t => t.trim()).filter(Boolean))];
+  E.tags.value = tags.join(', ');
+  const n = r.ingredients ? r.ingredients.split('\n').length : 0;
+  return `✅ Hentet${n ? ` – ${n} ingredienser` : ''}. Tjek felterne og giv den stjerner.`;
+}
+
+function setFetchMsg(text, isError = false, html = false) {
+  const msg = $('#fetch-msg');
+  msg.className = 'fetch-msg' + (isError ? ' err' : '');
+  msg[html ? 'innerHTML' : 'textContent'] = text;
+}
+const BLOCKED_MSG = 'Siden tillader ikke, at opskriften hentes automatisk. Linket og et navn er udfyldt, så du kan gemme den. ' +
+  'Vil du have ingredienserne med, så brug <a href="#" data-bookmarklet-help>“Gem i Aftensmad”-bogmærket</a> på opskriftssiden.';
+
 async function importFromUrl() {
   const E = form.elements;
   const url = E.url.value.trim();
-  const msg = $('#fetch-msg');
   const btn = $('#btn-fetch');
-  if (!safeUrl(url)) { msg.className = 'fetch-msg err'; msg.textContent = 'Skriv et link, der starter med https://'; return; }
-  msg.className = 'fetch-msg';
-  msg.textContent = '⏳ Henter opskriften…';
+  if (!safeUrl(url)) return setFetchMsg('Skriv et link, der starter med https://', true);
+  setFetchMsg('⏳ Henter opskriften…');
   btn.disabled = true;
+  const fallbackName = () => { if (!E.name.value.trim()) E.name.value = nameFromUrl(url); };
   try {
-    const doc = new DOMParser().parseFromString(await fetchHtml(url), 'text/html');
+    let doc = null;
+    try { doc = new DOMParser().parseFromString(await fetchHtml(url), 'text/html'); } catch {}
+    if (!doc || isBlockedPage(doc)) { fallbackName(); return setFetchMsg(BLOCKED_MSG, true, true); }
     const ld = findJsonLd(doc);
     const r = ld ? fromJsonLd(ld) : fromMicrodata(doc);
     if (!r) {
-      // Ingen opskriftsdata – tag i det mindste titlen
       const title = doc.querySelector('meta[property="og:title"]')?.content || doc.querySelector('h1')?.textContent || '';
-      if (title && !E.name.value) E.name.value = decode(title);
-      throw new Error('Fandt ingen opskrift på siden – udfyld selv resten.');
+      if (title && !E.name.value.trim()) E.name.value = decode(title);
+      fallbackName();
+      return setFetchMsg('Fandt ingen opskrift på siden. Linket og navnet er gemt – udfyld selv resten.', true);
     }
-    const fill = (field, v) => { if (v && !String(E[field].value).trim()) E[field].value = v; };
-    fill('name', r.name);
-    fill('time', r.time ? Math.max(5, Math.round(r.time / 5) * 5) : '');
-    fill('servings', r.servings);
-    fill('ingredients', r.ingredients);
-    fill('notes', r.notes);
-    const tags = [...new Set([
-      ...E.tags.value.split(','),
-      ...r.tags.map(t => decode(t).toLowerCase()).filter(t => t && t.length <= 20 && !/^(aftensmad|middag|dinner|hovedret|main course)$/.test(t)).slice(0, 4),
-    ].map(t => t.trim()).filter(Boolean))];
-    E.tags.value = tags.join(', ');
-    const n = r.ingredients ? r.ingredients.split('\n').length : 0;
-    msg.textContent = `✅ Hentet${n ? ` – ${n} ingredienser` : ''}. Tjek felterne og giv den stjerner.`;
-  } catch (err) {
-    msg.className = 'fetch-msg err';
-    msg.textContent = err.message.startsWith('Fandt') ? err.message : 'Kunne ikke hente siden. Tjek linket, eller udfyld selv.';
+    setFetchMsg(fillForm(r));
   } finally {
     btn.disabled = false;
   }
 }
+
+/* ---------- "Gem i Aftensmad"-bogmærke ----------
+   Køres på opskriftssiden i din egen browser, så det virker også på sider der
+   blokerer automatiske hentninger. Det sender opskriftsdata til appen i adressens #. */
+function bookmarkletSource() {
+  const app = location.origin + location.pathname;
+  const fn = function () {
+    var APP = '__APP__', rec = null, keep = ['name', 'headline', 'totalTime', 'prepTime', 'cookTime', 'recipeYield', 'recipeIngredient', 'ingredients', 'recipeInstructions', 'recipeCuisine', 'keywords', '@type'];
+    var walk = function (o) {
+      if (!o || typeof o !== 'object' || rec) return;
+      if (Array.isArray(o)) return o.forEach(walk);
+      if ([].concat(o['@type'] || []).some(function (t) { return /Recipe$/i.test(t); })) rec = o;
+      walk(o['@graph']); walk(o.mainEntity);
+    };
+    document.querySelectorAll('script[type="application/ld+json"]').forEach(function (s) { try { walk(JSON.parse(s.textContent)); } catch (e) {} });
+    var out = { url: location.href, title: document.title };
+    if (rec) { out.recipe = {}; keep.forEach(function (k) { if (rec[k] != null) out.recipe[k] = rec[k]; }); }
+    else { var md = document.querySelector('[itemtype*="schema.org/Recipe" i]'); if (md) out.html = md.outerHTML.slice(0, 60000); }
+    location.href = APP + '#import=' + encodeURIComponent(JSON.stringify(out));
+  };
+  return 'javascript:' + encodeURIComponent('(' + fn.toString().replace('__APP__', app) + ')()');
+}
+
+function importFromHash() {
+  const m = location.hash.match(/^#import=(.+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  let d;
+  try { d = JSON.parse(decodeURIComponent(m[1])); } catch { return toast('Kunne ikke læse opskriften'); }
+  openForm();
+  form.elements.url.value = safeUrl(d.url) || '';
+  let r = null;
+  if (d.recipe) r = fromJsonLd(d.recipe);
+  else if (d.html) r = fromMicrodata(new DOMParser().parseFromString(d.html, 'text/html'));
+  if (r) setFetchMsg(fillForm(r));
+  else {
+    form.elements.name.value = decode((d.title || '').split(/ [-–|] /)[0]) || nameFromUrl(d.url);
+    setFetchMsg('Fandt ingen opskriftsdata på siden. Linket og navnet er udfyldt – udfyld selv resten.', true);
+  }
+}
+window.addEventListener('hashchange', importFromHash);
+
+function openBookmarkletHelp() {
+  const link = $('#bookmarklet-link');
+  link.href = bookmarkletSource();
+  $('#bm-help').showModal();
+}
+$('#btn-bm-copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(bookmarkletSource()); toast('Koden er kopieret'); }
+  catch { toast('Kunne ikke kopiere – markér og kopiér selv'); }
+};
+$('#bookmarklet-link').addEventListener('click', e => { e.preventDefault(); toast('Træk knappen op i bogmærkelinjen'); });
 
 $('#btn-fetch').onclick = importFromUrl;
 // Indsætter man et link i en ny opskrift, hentes den automatisk
@@ -906,6 +989,7 @@ document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
 
 document.addEventListener('click', e => {
   if (e.target.closest('#btn-week-shop')) return shopWeek();
+  if (e.target.closest('[data-bookmarklet-help]')) { e.preventDefault(); return openBookmarkletHelp(); }
   const el = e.target.closest('[data-open],[data-cook],[data-edit],[data-reroll],[data-tag],[data-star],[data-close],[data-shop],[data-shop-del],[data-useup-x],[data-staple-x]');
   if (!el) return;
   const ds = el.dataset;
@@ -974,3 +1058,4 @@ $('#pick-tag').onchange = $('#pick-time').onchange;
 
 render();
 if (sync) queueSync(); else setStatus('off');
+importFromHash();

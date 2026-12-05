@@ -194,3 +194,13 @@ dialog::backdrop { background: rgba(20, 12, 6, .5); }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 
 .form-actions { flex-wrap: wrap; }
+
+/* Bogmærke */
+.bm-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 24px; text-align: left; color: var(--text); cursor: pointer; }
+.bm-entry:hover { border-color: var(--accent); }
+.bm-btn { text-decoration: none; display: inline-flex; border-radius: 10px; padding: 10px 16px; cursor: grab; }
+.steps { padding-left: 20px; }
+.steps li { margin-bottom: 8px; }
+kbd { background: var(--accent-soft); border-radius: 4px; padding: 1px 5px; font-size: .85em; font-family: inherit; }
+.fetch-msg a { color: inherit; font-weight: 600; }
+#bm-help h3 { margin: 16px 0 6px; font-size: 1rem; }

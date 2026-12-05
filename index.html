@@ -72,6 +72,11 @@
       <div id="tag-filter" class="chips"></div>
       <ul id="recipes" class="recipes"></ul>
 
+      <button class="card bm-entry" data-bookmarklet-help>
+        <strong>📌 Gem opskrifter direkte fra andre sider</strong>
+        <span class="muted">Virker også på sider som Gourministeriet, der ikke kan hentes via link.</span>
+      </button>
+
       <details class="card data">
         <summary>Sikkerhedskopi &amp; flyt til anden enhed</summary>
         <p>Opskrifterne gemmes i denne browser. Eksportér dem for at tage en backup eller flytte dem til din telefon.</p>
@@ -172,6 +177,30 @@
         <button type="submit" class="primary">Forbind</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- BOGMÆRKE -->
+  <dialog id="bm-help">
+    <div class="detail-head">
+      <h2>📌 “Gem i Aftensmad”</h2>
+      <button class="close" data-close aria-label="Luk">✕</button>
+    </div>
+    <p class="muted">Et bogmærke, du trykker på, mens du står på en opskrift. Det læser opskriften fra siden og åbner den her i appen – også på sider, der blokerer for at hente via link.</p>
+
+    <h3>💻 På computeren</h3>
+    <p>Træk knappen op i bogmærkelinjen (vis den med <kbd>⌘⇧B</kbd> / <kbd>Ctrl⇧B</kbd>):</p>
+    <p><a id="bookmarklet-link" class="primary bm-btn" href="#">🍲 Gem i Aftensmad</a></p>
+
+    <h3>📱 På iPhone (Safari)</h3>
+    <ol class="steps">
+      <li><button type="button" id="btn-bm-copy" class="secondary">📋 Kopiér bogmærke-koden</button></li>
+      <li>Tryk på <strong>Del</strong> (firkanten med pilen) → <strong>Tilføj bogmærke</strong> → <strong>Gem</strong>. Det bogmærker denne side.</li>
+      <li>Åbn bogmærkerne (📖), tryk <strong>Redigér</strong>, og vælg det nye bogmærke.</li>
+      <li>Omdøb det til <strong>Gem i Aftensmad</strong>, slet adressen og indsæt koden i stedet.</li>
+    </ol>
+
+    <h3>Brug</h3>
+    <p>Åbn en opskrift, tryk på adresselinjen og skriv “Gem” – vælg bogmærket. Så åbner appen med opskriften udfyldt, og du trykker <strong>Gem</strong>.</p>
   </dialog>
 
   <!-- DETALJER -->
